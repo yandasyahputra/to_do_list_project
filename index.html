@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Aplikasi To-Do List</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600&display=swap');
+
+        body {
+            font-family: 'Poppins', sans-serif;
+            background-color: #f0f2f5;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+        }
+
+        .container {
+            background-color: #ffffff;
+            padding: 30px;
+            border-radius: 12px;
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.1);
+            width: 100%;
+            max-width: 450px;
+        }
+
+        h1 {
+            text-align: center;
+            color: #333;
+            margin-bottom: 25px;
+            font-weight: 600;
+        }
+
+        .input-group {
+            display: flex;
+            margin-bottom: 25px;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.05);
+            border-radius: 8px;
+            overflow: hidden;
+        }
+
+        .input-group input {
+            flex-grow: 1;
+            border: none;
+            padding: 15px;
+            font-size: 16px;
+            outline: none;
+        }
+
+        .input-group button {
+            background-color: #007bff;
+            color: #fff;
+            border: none;
+            padding: 0 20px;
+            cursor: pointer;
+            transition: background-color 0.3s ease;
+        }
+
+        .input-group button:hover {
+            background-color: #0056b3;
+        }
+
+        .todo-list {
+            list-style: none;
+            padding: 0;
+            margin: 0;
+        }
+
+        .todo-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background-color: #f8f9fa;
+            padding: 15px;
+            margin-bottom: 12px;
+            border-radius: 8px;
+            transition: transform 0.2s ease, box-shadow 0.2s ease;
+            cursor: pointer;
+            word-break: break-word;
+        }
+
+        .todo-item:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 6px 12px rgba(0, 0, 0, 0.08);
+        }
+
+        .todo-item.completed {
+            text-decoration: line-through;
+            color: #888;
+            background-color: #e9ecef;
+        }
+        
+        .todo-text {
+            flex-grow: 1;
+        }
+
+        .todo-actions {
+            display: flex;
+            gap: 10px;
+            align-items: center;
+        }
+
+        .todo-delete {
+            background-color: transparent;
+            border: none;
+            color: #dc3545;
+            font-weight: bold;
+            font-size: 18px;
+            cursor: pointer;
+            transition: color 0.3s ease;
+        }
+
+        .todo-delete:hover {
+            color: #c82333;
+        }
+
+        .breakdown-button {
+            background: linear-gradient(45deg, #FF6B6B, #F9D03F);
+            color: #fff;
+            border: none;
+            padding: 8px 12px;
+            border-radius: 6px;
+            font-size: 12px;
+            cursor: pointer;
+            transition: opacity 0.3s ease;
+        }
+
+        .breakdown-button:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+        }
+
+        .sub-task-list {
+            list-style: none;
+            padding-left: 20px;
+            margin-top: 10px;
+        }
+
+        .sub-task-item {
+            display: flex;
+            align-items: center;
+            padding: 8px;
+            border-left: 2px solid #ddd;
+            margin-bottom: 8px;
+            font-size: 14px;
+            word-break: break-word;
+        }
+        
+        .sub-task-item::before {
+            content: "•";
+            color: #555;
+            font-size: 20px;
+            margin-right: 10px;
+        }
+
+    </style>
+</head>
+<body>
+
+    <div class="container">
+        <h1>To-Do List</h1>
+        <div class="input-group">
+            <input type="text" id="todo-input" placeholder="Tambahkan tugas baru...">
+            <button id="add-button">Tambah</button>
+        </div>
+        <ul class="todo-list" id="todo-list">
+            <!-- Tugas akan ditambahkan di sini oleh JavaScript -->
+        </ul>
+    </div>
+
+    <script>
+        const todoInput = document.getElementById('todo-input');
+        const addButton = document.getElementById('add-button');
+        const todoList = document.getElementById('todo-list');
+
+        // Gemini API configuration
+        const apiKey = "";
+        const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-05-20:generateContent?key=${apiKey}`;
+
+        // Fungsi untuk membuat elemen tugas baru
+        function createTodoItem(taskText, isSubTask = false) {
+            const listItem = document.createElement('li');
+            listItem.classList.add(isSubTask ? 'sub-task-item' : 'todo-item');
+            listItem.dataset.taskText = taskText;
+
+            const taskSpan = document.createElement('span');
+            taskSpan.classList.add('todo-text');
+            taskSpan.textContent = taskText;
+            
+            const actionsDiv = document.createElement('div');
+            actionsDiv.classList.add('todo-actions');
+
+            const breakdownButton = document.createElement('button');
+            breakdownButton.classList.add('breakdown-button');
+            breakdownButton.innerHTML = 'Uraikan ✨';
+
+            const deleteButton = document.createElement('button');
+            deleteButton.classList.add('todo-delete');
+            deleteButton.textContent = 'x';
+            
+            if (!isSubTask) {
+                actionsDiv.appendChild(breakdownButton);
+            }
+            actionsDiv.appendChild(deleteButton);
+
+            listItem.appendChild(taskSpan);
+            listItem.appendChild(actionsDiv);
+
+            return listItem;
+        }
+
+        // Fungsi untuk menambahkan tugas dari input
+        function addTodo() {
+            const taskText = todoInput.value.trim();
+            if (taskText !== '') {
+                const newTodoItem = createTodoItem(taskText);
+                todoList.appendChild(newTodoItem);
+                todoInput.value = ''; // Mengosongkan input setelah tugas ditambahkan
+            }
+        }
+
+        // Menambahkan event listener ke tombol "Tambah"
+        addButton.addEventListener('click', addTodo);
+
+        // Menambahkan event listener untuk tombol "Enter" di input
+        todoInput.addEventListener('keypress', (event) => {
+            if (event.key === 'Enter') {
+                addTodo();
+            }
+        });
+
+        // Menggunakan event delegation untuk menangani klik pada daftar tugas
+        todoList.addEventListener('click', async (event) => {
+            const target = event.target;
+            
+            if (target.classList.contains('todo-delete')) {
+                // Jika yang diklik adalah tombol hapus, hapus item
+                target.closest('li').remove();
+            } else if (target.classList.contains('todo-item') || target.classList.contains('todo-text')) {
+                // Jika yang diklik adalah item atau teks tugas, tandai selesai
+                const todoItem = target.closest('.todo-item');
+                if (todoItem) {
+                    todoItem.classList.toggle('completed');
+                }
+            } else if (target.classList.contains('breakdown-button')) {
+                const todoItem = target.closest('.todo-item');
+                const taskText = todoItem.dataset.taskText;
+                
+                // Ubah tampilan tombol saat memproses
+                target.textContent = 'Memproses...';
+                target.disabled = true;
+
+                try {
+                    const payload = {
+                        contents: [{ parts: [{ text: `Uraikan tugas ini ke dalam 3-5 langkah spesifik dan dapat ditindaklanjuti. Format respons Anda sebagai array string JSON.\n\nTask: ${taskText}` }] }],
+                        generationConfig: {
+                            responseMimeType: "application/json",
+                            responseSchema: {
+                                type: "ARRAY",
+                                items: { "type": "STRING" }
+                            }
+                        }
+                    };
+
+                    const response = await fetch(apiUrl, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(payload)
+                    });
+
+                    const result = await response.json();
+                    const subTasks = JSON.parse(result?.candidates?.[0]?.content?.parts?.[0]?.text || '[]');
+
+                    // Tambahkan sub-tugas ke dalam daftar
+                    if (subTasks.length > 0) {
+                        const subTaskList = document.createElement('ul');
+                        subTaskList.classList.add('sub-task-list');
+
+                        subTasks.forEach(subTaskText => {
+                            const newSubTaskItem = createTodoItem(subTaskText, true);
+                            subTaskList.appendChild(newSubTaskItem);
+                        });
+                        todoItem.appendChild(subTaskList);
+                    }
+
+                } catch (error) {
+                    console.error("Kesalahan saat menguraikan tugas:", error);
+                    alert("Maaf, terjadi kesalahan saat menguraikan tugas. Silakan coba lagi.");
+                } finally {
+                    // Kembalikan tampilan tombol ke normal
+                    target.textContent = 'Uraikan ✨';
+                    target.disabled = false;
+                }
+            }
+        });
+    </script>
+</body>
+</html>
